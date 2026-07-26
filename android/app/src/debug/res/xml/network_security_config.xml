@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  debug builds only: allow plain http to any host, so a phone on your wifi can
+  talk to `docker compose` on your laptop (http://192.168.x.x:8000) without
+  certificates. Release builds use src/main/res/xml (https only).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
