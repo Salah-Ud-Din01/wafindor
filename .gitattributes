@@ -1,0 +1,6 @@
+# shell scripts run inside linux containers, CRLF from a windows checkout breaks them
+*.sh      text eol=lf
+gradlew   text eol=lf
+*.bat     text eol=crlf
+*.template text eol=lf
+* text=auto
