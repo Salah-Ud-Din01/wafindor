@@ -1,0 +1,59 @@
+name: Deploy
+
+# Runs after CI passed on main, so broken code never gets deployed.
+# Needs these repository secrets:
+#   SSH_HOST         server ip or host name
+#   SSH_USER         user that owns the repo checkout on the server
+#   SSH_PRIVATE_KEY  private key whose public key is in ~/.ssh/authorized_keys
+#   SSH_KNOWN_HOSTS  output of `ssh-keyscan <host>` (pins the server key)
+#   DEPLOY_PATH      e.g. /home/deploy/wafindor
+#   DOMAIN           e.g. wafindor.example.com (for the health check)
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Set up ssh
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Pull and restart
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" bash -s <<EOF
+          set -euo pipefail
+          cd "${{ secrets.DEPLOY_PATH }}"
+          git fetch --quiet origin main
+          git checkout --quiet --force "$SHA"
+          docker compose --profile prod up -d --build --remove-orphans
+          docker image prune -f > /dev/null
+          EOF
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "https://${{ secrets.DOMAIN }}/api/health"; then
+              echo; echo "deployed $(echo ${{ github.event.workflow_run.head_sha || github.sha }} | cut -c1-7)"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "health check failed" >&2
+          exit 1
