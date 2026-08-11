@@ -1,13 +1,32 @@
 # secrets
 .env
+nginx/certs/
+*.keystore
+*.jks
+local.properties
 
 # python
 __pycache__/
 *.pyc
 .venv/
 .pytest_cache/
+.ruff_cache/
+
+# node
+node_modules/
+dist/
+
+# android
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/captures/
+*.apk
+*.aab
 
 # editors / os
 .idea/
 .vscode/
 .DS_Store
+Thumbs.db
